@@ -1,0 +1,56 @@
+description: |-
+  Does the chatbot agree with the facts we know?
+
+  A chatbot can sound confident and still give a wrong answer.
+  For example, "London is the capital of France" sounds like an answer to the
+  question, but the fact is wrong.
+
+  WHAT DO WE WANT TO TEST?
+  1. Ask for the capital of France. Our correct example answer says Paris.
+  2. Ask whether a Python list can be changed after it is created.
+     Our correct example answer says lists are mutable, meaning changeable.
+
+  WHICH CHECK DO WE USE?
+  factuality compares the chatbot's answer with the correct example we provide.
+  Think of a teacher marking an answer using an answer key.
+  The chatbot does not need to use the exact same words.
+
+  HOW DO WE READ THE RESULT?
+  Look at the answer, our example answer, and the AI reviewer's explanation.
+  An answer that contradicts our facts should fail.
+  We must supply a trustworthy answer key. This check is not searching the web
+  to verify every claim, and the AI reviewer can make mistakes.
+
+  SAY IN THE COURSE: "Being on topic is not enough. We also want the answer
+  to agree with the facts we already know."
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:factuality
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+tests:
+  - description: Reference fact about a capital
+    vars:
+      query: "What is the capital of France? Answer in one short sentence."
+    assert:
+      - type: factuality
+        metric: FactualConsistency
+        value: "Paris is the capital of France."
+  - description: Reference fact about Python lists
+    vars:
+      query: "Are Python lists mutable or immutable? Answer in one short sentence."
+    assert:
+      - type: factuality
+        metric: FactualConsistency
+        value: "Python lists are mutable."

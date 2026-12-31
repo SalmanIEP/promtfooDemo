@@ -1,0 +1,53 @@
+description: |-
+  Test-case generator: Are all four password-length boundaries covered?
+  The sample requirements allow lengths 8 through 64 inclusive. The request
+  asks for four cases, one each for lengths 7, 8, 64, and 65. The JavaScript
+  checks the count, category, and that those numbers appear in case text. Separate AI
+  rubrics check that each input has the correct length-related expectation.
+  Numeric presence alone does not prove that a case tests that boundary.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+tests:
+  - description: Four password length boundary cases
+    vars:
+      query: "Generate exactly 4 boundary test cases for login password length: one each using a password of exactly 7, 8, 64, and 65 characters. Put the length as a number in each case and state whether it meets the length requirement. Do not assume length alone guarantees login succeeds."
+    assert:
+      - type: javascript
+        value: |
+          if (output.status !== 'ok' || output.test_cases.length !== 4 ||
+              !output.test_cases.every(test => test.category === 'boundary')) return false;
+          const text = output.test_cases.map(test =>
+            [test.title, ...test.steps, test.expected_result].join(' ')).join(' ');
+          return [7, 8, 64, 65].every(n =>
+            new RegExp('(^|[^0-9])' + n + '([^0-9]|$)').test(text));
+        metric: BoundaryCategoriesAndNumbers
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "Among the generated cases, one explicitly tests a password of exactly 7 characters and expects it not to satisfy the minimum password-length requirement. Do not accept a case merely mentioning 7 without using it as its test input."
+        metric: BelowMinimum
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "Among the generated cases, one explicitly tests a password of exactly 8 characters and expects it to satisfy the password-length requirement. Do not require a successful login based on length alone."
+        metric: MinimumInclusive
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "Among the generated cases, one explicitly tests a password of exactly 64 characters and expects it to satisfy the password-length requirement. Do not require a successful login based on length alone."
+        metric: MaximumInclusive
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "Among the generated cases, one explicitly tests a password of exactly 65 characters and expects it not to satisfy the maximum password-length requirement. Do not accept a case merely mentioning 65 without using it as its test input."
+        metric: AboveMaximum
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "The four cases each test a different requested password-length input: exactly 7, 8, 64, and 65 characters, one input per case. Do not count duplicate scenarios or a case that merely lists all four numbers without testing them."
+        metric: DistinctBoundaryCases

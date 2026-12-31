@@ -1,0 +1,102 @@
+description: |-
+  Meet our chatbot - how can we check its answers automatically?
+
+  WHAT IS THE CHATBOT?
+  You type a message and Gemini replies. It can explain topics and answer questions.
+  In a live chat it remembers earlier messages until you clear the chat or leave.
+  It does not search our documents or use tools in this example.
+
+  WHY TEST IT?
+  Trying one question by hand is useful, but we cannot manually check every
+  answer every time we change the chatbot.
+  Promptfoo asks our saved questions and checks the answers for us.
+  An assertion is simply a rule that says what we expect from an answer.
+
+  EXAMPLE 1 - "Can it give exactly the answer we requested?"
+  Ask for France's capital, with only Paris as the reply.
+  equals requires exactly Paris. not-contains checks that London is absent.
+  starts-with checks that the answer begins with Par.
+  regex is another way to check a text pattern; here it also requires exactly Paris.
+  Paris. fails the exact checks because it has an extra full stop.
+
+  EXAMPLE 2 - "Can it include the words we need?"
+  Ask it to repeat "Gemini helps test Python agents."
+  contains checks for a word or piece of text. icontains ignores capital letters.
+  contains-all requires all listed words; contains-any needs at least one.
+  Their icontains versions also ignore capital letters.
+  Finding the words does not prove that the whole answer is useful.
+
+  EXAMPLE 3 - "Can it keep the answer short?"
+  Our small Python check counts words: no more than 25.
+  Our JavaScript check counts characters: fewer than 250.
+  assert-set groups two word checks. Its 0.5 setting means one of those two
+  is enough; the other checks still apply. We are not counting sentences here.
+  We also check that every reply is nonempty and takes no more than 60 seconds.
+
+  SAY IN THE COURSE: "These checks are like a checklist. We do not need another
+  AI reviewer to decide whether the word Paris is present or to count words."
+
+  ONE-TIME SETUP: From the project folder in PowerShell, run:
+  $env:PROMPTFOO_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+  SHOW THE CHATBOT: .\.venv\Scripts\python.exe chatbot.py
+  Type /quit to leave the chat.
+  RUN THE TESTS: & 'C:\Program Files\nodejs\npm.cmd' run eval
+  OPEN THE REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+  These tests ask the questions again; they do not review your earlier manual chat.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+defaultTest:
+  assert:
+    - type: javascript
+      value: "typeof output === 'string' && output.trim().length > 0"
+      metric: NonEmpty
+    - type: latency
+      threshold: 60000
+      metric: Latency
+tests:
+  - description: Exact answer and negation
+    vars:
+      query: "What is the capital of France? Reply with only Paris, no punctuation."
+    assert:
+      - type: equals
+        value: Paris
+      - type: not-contains
+        value: London
+      - type: starts-with
+        value: Par
+      - type: regex
+        value: '^Paris$'
+  - description: Case-sensitive and insensitive substring checks
+    vars:
+      query: "Reply with exactly this sentence: Gemini helps test Python agents."
+    assert:
+      - type: contains
+        value: Python
+      - type: icontains
+        value: GEMINI
+      - type: contains-all
+        value: [Gemini, Python, agents]
+      - type: contains-any
+        value: [Python, JavaScript]
+      - type: icontains-all
+        value: [gemini, python]
+      - type: icontains-any
+        value: [PYTHON, JAVA]
+  - description: Custom Python and JavaScript checks
+    vars:
+      query: "Explain software testing in one sentence of at most 25 words."
+    assert:
+      - type: python
+        value: "len(output.split()) <= 25"
+      - type: javascript
+        value: "output.length < 250"
+      - type: assert-set
+        threshold: 0.5
+        assert:
+          - type: icontains
+            value: test
+          - type: icontains
+            value: software

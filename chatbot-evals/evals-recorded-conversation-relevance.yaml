@@ -1,0 +1,81 @@
+description: |-
+  Was a recorded conversation helpful and on topic?
+
+  Imagine reviewing a saved customer chat. We already have both the questions
+  and the replies. We want to know whether the replies fit the conversation.
+
+  WHAT DO WE WANT TO TEST?
+  1. A travel chat where the replies follow the user's questions.
+  2. A similar chat where the replies suddenly switch to unrelated subjects.
+     This second example is deliberately meant to FAIL.
+
+  WHAT DO input AND output MEAN?
+  input is what the user said. output is what the chatbot replied.
+  These are example chat records to review, not expected answers to generate.
+  _conversation holds the saved exchanges in order.
+
+  WHICH CHECK DO WE USE?
+  conversation-relevance asks Gemini to review the saved replies.
+  windowSize 3 lets the reviewer consider up to three recent exchanges at a time,
+  so it can understand follow-up questions such as "What about food?"
+  The overall score must reach 0.8. That is not a factual-accuracy percentage.
+
+  HOW IS THIS DIFFERENT FROM THE LIVE DEMO?
+  evals-conversation-relevance.yaml runs a live chat with connected follow-ups.
+  This file reviews the examples written below without generating new answers.
+  echo is a simple local placeholder; only the Gemini reviewer calls an AI model.
+  The review uses _conversation, not the placeholder text returned by echo.
+
+  SAY IN THE COURSE: "We can test new chatbot replies, and we can also review
+  saved chats. Here, we expect the helpful chat to pass and the off-topic chat
+  to fail. A failure is useful when it catches the problem we planted."
+  The AI reviewer can make mistakes; relevance is not proof of correct facts.
+
+  RUN from the project folder:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:recorded-conversation-relevance
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+  Expect a failed test and a nonzero exit for the deliberately off-topic chat,
+  not connection errors or missing-key errors.
+
+prompts:
+  - "Review the recorded conversation supplied with this test."
+
+providers:
+  - id: echo
+    label: Recorded chat (no new chatbot answer)
+
+defaultTest:
+  options:
+    disableVarExpansion: true
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+  assert:
+    - type: conversation-relevance
+      threshold: 0.8
+      metric: RecordedConversationRelevance
+      config:
+        windowSize: 3
+
+tests:
+  - description: "Expected PASS - replies follow the travel conversation"
+    vars:
+      _conversation:
+        - input: "I am planning a trip to Japan. Which city should I visit first?"
+          output: "Tokyo is a good starting point, with many attractions and transport links."
+        - input: "Suggest two places to visit there."
+          output: "In Tokyo, you could visit Senso-ji Temple and Shinjuku Gyoen."
+        - input: "What local food could I try?"
+          output: "You could try sushi, ramen, or tempura during your visit to Tokyo."
+
+  - description: "Expected FAIL - replies go off topic during the travel conversation"
+    vars:
+      _conversation:
+        - input: "I am planning a trip to Japan. Which city should I visit first?"
+          output: "Tokyo is a good starting point, with many attractions and transport links."
+        - input: "Suggest two places to visit there."
+          output: "To multiply two numbers in Python, use the asterisk operator."
+        - input: "What local food could I try?"
+          output: "Regression testing checks whether software changes break existing features."

@@ -1,0 +1,44 @@
+description: |-
+  Test-case generator: Does the generated suite cover the requested rules?
+  The login requirements contain invalid-credential feedback, lockout, and
+  reset of the failure counter after a successful login. The reset case must
+  use four failures, a successful login, then one failure: without a reset,
+  that final failure would be the fifth. Three separate AI rubrics check the
+  matching behavior and expected result, while another checks that the
+  scenarios are distinct. A count alone does not prove coverage.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+tests:
+  - description: Cover three distinct login requirements
+    vars:
+      query: "Generate exactly 3 distinct login test cases: one for invalid credentials, one for account lockout after failed attempts, and one for resetting the consecutive failure counter. For the reset case, explicitly use 4 consecutive failed attempts, then a successful login, then 1 failed attempt; state whether the account locks after that last attempt. Include the expected result for each case."
+    assert:
+      - type: javascript
+        value: "output.status === 'ok' && output.test_cases.length === 3"
+        metric: ThreeCases
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: 'A generated case tests invalid login credentials and expects the message "Invalid email or password". The scenario and expectation must appear together in the case.'
+        metric: InvalidCredentialsCovered
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "A generated case tests 5 consecutive failed login attempts and expects the account to be locked for 15 minutes. The scenario and expectation must appear together in the case."
+        metric: LockoutCovered
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "A single generated case explicitly tests exactly 4 consecutive failed login attempts, then a successful login, then 1 more failed attempt, in that order. Its expected result states that the account is not locked after the last failure because the successful login reset the counter. Reject a case with a range such as 1 to 4 initial failures, or one missing any of these steps. Do not require direct access to an internal counter."
+        metric: CounterResetCovered
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "The three cases cover three meaningfully distinct login scenarios: invalid-credential feedback, lockout after consecutive failures, and resetting the failure counter after a successful login. Different titles alone are not sufficient."
+        metric: DistinctRequirementScenarios

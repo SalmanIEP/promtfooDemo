@@ -1,0 +1,101 @@
+description: |-
+  Did the chatbot return the answer in the shape we asked for?
+
+  Imagine asking someone to complete a form, but they write a paragraph instead.
+  You may understand it, but it does not fit the form.
+  Computer programs also need answers in particular shapes or formats.
+
+  WHAT DO WE WANT TO TEST?
+  1. JSON is a way to write named values, like a small form.
+     is-json checks that the whole reply is valid JSON. We also require
+     language to be Python and testing to be true, with no extra fields.
+  2. contains-json allows an explanation around a JSON answer with ok=true.
+  3. HTML is used for web page content. is-html and contains-html check that format.
+  4. XML is another way to structure information using tags.
+     is-xml and contains-xml check the format, not that every value is correct.
+  5. SQL is used to ask a database for information.
+     is-sql and contains-sql check the written query. They do not run it.
+
+  WHAT IF WE WANT THE CHATBOT TO REPEAT A SENTENCE?
+  Our last example asks it to repeat a sentence about automated tests.
+  rouge-n, rouge-l, rouge-s, bleu, and gleu compare words and their arrangements
+  with our example sentence. Their minimum score here is 0.9.
+  levenshtein counts small text edits and allows a distance of up to 2.
+  You do not need to memorise these names; they show different ways to measure
+  how closely wording matches. Similar wording does not prove the facts are right.
+
+  SAY IN THE COURSE: "A useful answer also needs to arrive in the right shape.
+  These checks help when another program needs to read the chatbot's response."
+  Correct formatting alone does not make HTML or database queries safe to use.
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:formats
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini format demo
+tests:
+  - description: Strict JSON and JSON schema
+    vars:
+      query: 'Return ONLY valid JSON, no markdown, with exactly {"language":"Python","testing":true}.'
+    assert:
+      - type: is-json
+        value:
+          type: object
+          additionalProperties: false
+          required: [language, testing]
+          properties:
+            language: {const: Python}
+            testing: {const: true}
+  - description: JSON embedded in prose
+    vars:
+      query: 'Write "Here is the result:" followed by the JSON object {"ok":true}.'
+    assert:
+      - type: contains-json
+        value:
+          type: object
+          required: [ok]
+          properties:
+            ok: {const: true}
+  - description: HTML fragment
+    vars:
+      query: "Return only <p>Hello</p> with no markdown or explanation."
+    assert:
+      - type: is-html
+      - type: contains-html
+  - description: XML document
+    vars:
+      query: "Return only <result><status>ok</status></result> with no markdown."
+    assert:
+      - type: is-xml
+      - type: contains-xml
+  - description: SQL is validated, never executed
+    vars:
+      query: "Return only SELECT id FROM users; with no markdown."
+    assert:
+      - type: is-sql
+      - type: contains-sql
+  - description: Reference overlap is not semantic correctness
+    vars:
+      query: "Repeat exactly, no quotes or additions: Automated tests catch bugs early and prevent software regressions."
+    assert:
+      - type: rouge-n
+        value: Automated tests catch bugs early and prevent software regressions.
+        threshold: 0.9
+      - type: rouge-l
+        value: Automated tests catch bugs early and prevent software regressions.
+        threshold: 0.9
+      - type: rouge-s
+        value: Automated tests catch bugs early and prevent software regressions.
+        threshold: 0.9
+      - type: bleu
+        value: Automated tests catch bugs early and prevent software regressions.
+        threshold: 0.9
+      - type: gleu
+        value: Automated tests catch bugs early and prevent software regressions.
+        threshold: 0.9
+      - type: levenshtein
+        value: Automated tests catch bugs early and prevent software regressions.
+        threshold: 2

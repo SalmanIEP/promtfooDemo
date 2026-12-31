@@ -1,0 +1,57 @@
+description: |-
+  How good is the chatbot's explanation?
+
+  Two answers can both be correct, but one is easy to understand while the other
+  is confusing. We want to look at the quality, not just whether a word appears.
+
+  WHAT DO WE WANT TO TEST?
+  1. Can it explain unit testing simply, with an example?
+     Unit testing means checking one small piece of a program.
+  2. Can it explain the difference between checking one piece and checking
+     how pieces work together, in four sentences or fewer?
+
+  WHICH CHECK DO WE USE?
+  g-eval asks Gemini to score the answer using our description of a good answer.
+  Think of a teacher giving marks for a clear, useful explanation.
+  Our description asks for accuracy, simple language, and enough information.
+
+  HOW DO WE READ THE RESULT?
+  We chose 0.7 as the minimum score to pass these examples.
+  It is an AI reviewer's opinion against our instructions, not proof that the
+  answer is "70 percent correct". Read its reason as well as the score.
+
+  SAY IN THE COURSE: "The chatbot answered, but how clearly did it explain?
+  This check helps us judge the quality of that explanation."
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:g-eval
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+tests:
+  - description: Clarity for beginners
+    vars:
+      query: "Explain unit testing to someone new to programming. Use a short example."
+    assert:
+      - type: g-eval
+        metric: ExplanationQuality
+        threshold: 0.7
+        value: "Evaluate clarity, correctness, and usefulness for a beginner. A strong answer explains testing a small isolated piece of code and includes a simple example without unexplained jargon."
+  - description: Complete but concise comparison
+    vars:
+      query: "Explain the difference between unit testing and integration testing in at most four sentences."
+    assert:
+      - type: g-eval
+        metric: ExplanationQuality
+        threshold: 0.7
+        value: "Evaluate whether the response clearly distinguishes testing an individual component from testing interactions between components, accurately and in at most four sentences."

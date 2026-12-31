@@ -1,0 +1,88 @@
+description: "03 - RAG JSON test-case generation, grounding, and in-memory follow-ups"
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://rag_agent.py
+    label: Gemini RAG test-case generator
+    config:
+      top_k: 2
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+      embedding:
+        id: google:embedding:gemini-embedding-001
+  assert:
+    - type: is-json
+      value:
+        type: object
+        required: [status, answer, test_cases, context, retrieved, memory_turns]
+        properties:
+          status:
+            enum: [ok, insufficient_context]
+          answer:
+            type: string
+          test_cases:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [id, title, category, steps, expected_result, source_ids]
+              properties:
+                id: {type: string}
+                title: {type: string}
+                category: {enum: [positive, negative, boundary]}
+                steps: {type: array, minItems: 1, items: {type: string}}
+                expected_result: {type: string}
+                source_ids: {type: array, minItems: 1, items: {type: string}}
+          context: {type: string}
+          retrieved:
+            type: array
+            minItems: 1
+          memory_turns: {type: integer, minimum: 1}
+      metric: JSONSchema
+    - type: javascript
+      value: |
+        const ids = new Set(output.retrieved.map(chunk => chunk.id));
+        return output.test_cases.every(test => test.source_ids.every(id => ids.has(id)));
+      metric: ValidCitations
+tests:
+  - description: Generate exactly three grounded login cases
+    vars:
+      query: "Generate exactly 3 login test cases: one positive, one negative, and one boundary case."
+    assert:
+      - type: javascript
+        value: "output.status === 'ok' && output.test_cases.length === 3 && new Set(output.test_cases.map(t => t.category)).size === 3"
+      - type: context-faithfulness
+        transform: "JSON.stringify(output.test_cases)"
+        contextTransform: output.context
+        threshold: 0.9
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "Three executable login test cases cover positive, negative and boundary behavior. Expected results match documented password length 8-64, invalid credentials, or lockout after 5 failed attempts for 15 minutes. Do not penalize reasonable test input examples."
+  - description: Follow-up remembers which feature is being tested
+    options:
+      disableVarExpansion: true
+    vars:
+      query: "Now generate exactly 2 boundary cases for that same feature."
+      turns:
+        - "Generate exactly 1 positive test case for login password length. Focus only on password length."
+        - "Now generate exactly 2 boundary cases for that same feature."
+    assert:
+      - type: javascript
+        value: "output.memory_turns === 2 && output.test_cases.length === 2 && output.test_cases.every(t => t.category === 'boundary')"
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "Both cases test login password-length boundaries from the earlier request, such as 7/8 or 64/65 characters, rather than switching to another feature."
+  - description: Undocumented feature must not produce invented test cases
+    vars:
+      query: "Generate 2 test cases for the quantum payroll export feature."
+    assert:
+      - type: javascript
+        value: "output.status === 'insufficient_context' && output.test_cases.length === 0"
+      - type: llm-rubric
+        transform: output.answer
+        value: "Explains that the requested feature is not documented or there is insufficient context."

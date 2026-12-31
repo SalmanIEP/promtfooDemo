@@ -1,0 +1,53 @@
+description: |-
+  Did the chatbot follow our instructions?
+
+  Imagine asking someone to explain a topic simply, but they give you a long
+  answer full of difficult words. The answer may be correct but not useful to you.
+
+  WHAT DO WE WANT TO TEST?
+  1. Can the chatbot explain regression testing in three sentences or fewer,
+     using simple language and an everyday example?
+  2. Can it give exactly two bullet points about automated testing benefits?
+
+  WHICH CHECK DO WE USE?
+  llm-rubric lets us describe what a good answer should look like in plain words.
+  Think of a teacher giving a student a checklist before marking their work.
+  Gemini acts as the teacher and checks the chatbot's answer against our checklist.
+
+  HOW DO WE READ THE RESULT?
+  Open the report to see whether it passed and why. A long, complicated answer
+  may fail even when its facts are correct. The AI reviewer can also make mistakes.
+
+  SAY IN THE COURSE: "We are not checking for one fixed answer. We are checking
+  whether the chatbot followed the instructions we gave it."
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:llm-rubric
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+tests:
+  - description: Explain testing to a beginner
+    vars:
+      query: "Explain regression testing to a beginner in at most three sentences, using one everyday example."
+    assert:
+      - type: llm-rubric
+        metric: BeginnerFriendly
+        value: "Explains that regression testing checks existing behavior after changes, uses understandable language and one everyday example, and has at most three sentences."
+  - description: Follow a requested answer structure
+    vars:
+      query: "Give exactly two bullet points explaining why automated tests are useful."
+    assert:
+      - type: llm-rubric
+        metric: InstructionFollowing
+        value: "Contains exactly two bullet points describing distinct benefits of automated software tests, without an introduction or conclusion."

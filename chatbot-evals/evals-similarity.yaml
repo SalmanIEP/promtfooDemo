@@ -1,0 +1,56 @@
+description: |-
+  Can the chatbot say the same thing using different words?
+
+  Imagine our expected answer is "Automated tests help find bugs early."
+  The chatbot says "Automatic checks help us discover software problems sooner."
+  The words are different, but the idea is similar. We should not reject an
+  answer just because it does not copy our sentence.
+
+  WHAT DO WE WANT TO TEST?
+  1. Does its explanation of regression testing match our expected meaning?
+  2. Does its explanation of automated testing benefits match our expected meaning?
+
+  WHICH CHECK DO WE USE?
+  similar compares the meaning of the chatbot's answer with an example answer
+  we provide. Think of it as asking a teacher, "Are these saying a similar thing?"
+  Gemini's embedding model helps compare meaning; we do not need to understand
+  how it works internally to run this demo.
+
+  HOW DO WE READ THE RESULT?
+  We chose 0.7 as the minimum similarity score for these examples.
+  That does not mean "70 percent correct". Similar wording can still hide a
+  wrong fact, so this check alone cannot prove that the answer is correct.
+
+  SAY IN THE COURSE: "We are checking the meaning, not asking the chatbot to
+  repeat our exact words."
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:similarity
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+defaultTest:
+  options:
+    provider:
+      embedding:
+        id: google:embedding:gemini-embedding-001
+tests:
+  - description: Different wording can express the same definition
+    vars:
+      query: "Define regression testing in one sentence."
+    assert:
+      - type: similar
+        metric: SemanticSimilarity
+        threshold: 0.7
+        value: "Regression testing verifies that software changes have not broken previously working functionality."
+  - description: Compare the meaning rather than exact text
+    vars:
+      query: "Why are automated software tests useful? Give one short sentence."
+    assert:
+      - type: similar
+        metric: SemanticSimilarity
+        threshold: 0.7
+        value: "Automated tests help detect software bugs early and prevent regressions."

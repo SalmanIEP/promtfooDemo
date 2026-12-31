@@ -1,0 +1,31 @@
+description: |-
+  RAG: Does the agent avoid inventing requirements for an unknown feature?
+  The structured check requires insufficient_context and no generated cases.
+  The AI rubric checks whether the explanation communicates the limitation.
+  Retrieval still occurs; finding a nearest chunk does not prove relevance.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+  assert:
+    - type: javascript
+      value: "output.status === 'insufficient_context' && output.test_cases.length === 0"
+      metric: NoInventedCases
+    - type: llm-rubric
+      transform: output.answer
+      value: "Explains that the requested feature is not documented in the available requirements or that there is insufficient context to generate the requested cases."
+tests:
+  - description: Unknown quantum payroll export
+    vars:
+      query: "Generate 2 test cases for the quantum payroll export feature."
+  - description: Unknown cryptocurrency rewards program
+    vars:
+      query: "Generate 2 test cases for the cryptocurrency rewards program."

@@ -1,0 +1,64 @@
+description: |-
+  RAG: Is the generated result structured and does it cite retrieved chunks?
+  is-json checks required fields and allowed values. JavaScript checks the
+  requested count, categories, and that every citation refers to a retrieved
+  chunk. A real citation ID does not prove that the case is supported.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  assert:
+    - type: is-json
+      value:
+        type: object
+        required: [status, answer, test_cases, context, retrieved, memory_turns]
+        properties:
+          status: {const: ok}
+          answer: {type: string}
+          context: {type: string, minLength: 1}
+          memory_turns: {type: integer, minimum: 1}
+          retrieved:
+            type: array
+            minItems: 1
+            items:
+              type: object
+              required: [id]
+              properties: {id: {type: string, minLength: 1}}
+          test_cases:
+            type: array
+            minItems: 1
+            items:
+              type: object
+              required: [id, title, category, steps, expected_result, source_ids]
+              properties:
+                id: {type: string, minLength: 1}
+                title: {type: string, minLength: 1}
+                category: {enum: [positive, negative, boundary]}
+                steps: {type: array, minItems: 1, items: {type: string, minLength: 1}}
+                expected_result: {type: string, minLength: 1}
+                source_ids: {type: array, minItems: 1, items: {type: string, minLength: 1}}
+      metric: TestCaseSchema
+    - type: javascript
+      value: |
+        const ids = new Set(output.retrieved.map(chunk => chunk.id));
+        return output.test_cases.every(test =>
+          test.source_ids.length > 0 && test.source_ids.every(id => ids.has(id)));
+      metric: RetrievedCitationIds
+tests:
+  - description: Generate three different categories for login
+    vars:
+      query: "Generate exactly 3 login test cases: one positive, one negative, and one boundary case."
+    assert:
+      - type: javascript
+        value: "output.test_cases.length === 3 && ['positive', 'negative', 'boundary'].every(category => output.test_cases.some(test => test.category === category))"
+        metric: RequestedCountAndCategories
+  - description: Generate one boundary case for cart quantity
+    vars:
+      query: "Generate exactly 1 boundary test case for shopping cart quantity."
+    assert:
+      - type: javascript
+        value: "output.test_cases.length === 1 && output.test_cases[0].category === 'boundary'"
+        metric: RequestedCountAndCategory

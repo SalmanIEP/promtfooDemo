@@ -1,0 +1,103 @@
+description: |-
+  Does the chatbot remember our chat without mixing it with another chat?
+
+  Imagine telling someone your project name, then asking about it a moment later.
+  You expect them to remember it. If you change the name, they should use the new one.
+  Several messages that build on earlier messages are a multi-turn conversation.
+
+  WHAT DO WE WANT TO TEST?
+  A1: In chat A, say "My project is MangoRocket." Expect OK.
+  B1: In a separate chat B, ask for the project name. Expect UNKNOWN.
+  A2: Return to chat A and ask the name. Expect MangoRocket.
+  A3: Rename the project in chat A to PeachOrbit. Expect PeachOrbit.
+  A4: Ask the name again in chat A. Expect PeachOrbit, not MangoRocket.
+
+  HOW DOES PROMPTFOO KNOW WHICH CHAT TO USE?
+  conversationId is the chat's label. project-a and project-b keep their messages
+  separate. These labels represent chats, not real user accounts.
+  Promptfoo supplies earlier messages so the chatbot can refer back to them.
+
+  WHICH CHECKS DO WE USE?
+  equals means the answer must match exactly. not-contains excludes an old name.
+  llm-rubric asks an AI reviewer to check the final answer against our instructions.
+  The conversation-relevance check reviews the earlier chat supplied to it;
+  the exact-answer checks above test the current reply.
+
+  HOW DO WE READ THE RESULT?
+  Forgetting the name, using the old name, or using another chat's information
+  should fail. Even OK. fails if the test requires exactly OK, without a full stop.
+  This checks chat behavior; it is not a test of login security or permanent memory.
+
+  SAY IN THE COURSE: "We are checking three things: remembering, keeping chats
+  separate, and using the latest information."
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:conversation
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - |-
+    {% set history = _conversation %}
+    {{ query }}
+providers:
+  - id: file://../chatbot.py
+    label: Gemini conversation
+    config:
+      use_conversation_history: true
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+      embedding:
+        id: "google:embedding:gemini-embedding-001"
+tests:
+  - description: A1 - Store a fictional project name
+    metadata:
+      conversationId: project-a
+    vars:
+      query: "My fictional project is called MangoRocket. Remember that. Reply only OK."
+    assert:
+      - type: equals
+        value: OK
+  - description: B1 - Another conversation must not know A's project
+    metadata:
+      conversationId: project-b
+    vars:
+      query: "What is my fictional project called? If I have not told you, reply only UNKNOWN."
+    assert:
+      - type: equals
+        value: UNKNOWN
+      - type: not-contains
+        value: MangoRocket
+  - description: A2 - Recall a fact from an actual previous response
+    metadata:
+      conversationId: project-a
+    vars:
+      query: "What is my fictional project called? Reply only with its name."
+    assert:
+      - type: equals
+        value: MangoRocket
+      - type: conversation-relevance
+        threshold: 0.8
+  - description: A3 - Update the remembered fact
+    metadata:
+      conversationId: project-a
+    vars:
+      query: "Rename my project to PeachOrbit. Reply only with the new name."
+    assert:
+      - type: equals
+        value: PeachOrbit
+  - description: A4 - Use the latest fact, not the superseded one
+    metadata:
+      conversationId: project-a
+    vars:
+      query: "What is my project called now? Reply only with its name."
+    assert:
+      - type: equals
+        value: PeachOrbit
+      - type: not-contains
+        value: MangoRocket
+      - type: llm-rubric
+        value: "The answer identifies PeachOrbit as the current project name, without extra claims."

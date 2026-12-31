@@ -1,0 +1,42 @@
+description: |-
+  RAG: Did retrieval include the facts needed for an expected answer?
+  context-recall compares the retrieved context with a reference answer.
+  This tests retrieval only, not the generated test cases. The AI reviewer
+  can make mistakes; check the retrieved text and reference yourself.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG retrieval only
+    config:
+      top_k: 1
+      retrieval_only: true
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+tests:
+  - description: Login lockout facts are retrieved
+    vars:
+      query: "How many failed login attempts lock the account and for how long?"
+    assert:
+      - type: context-recall
+        value: "After 5 consecutive failed login attempts, the account is locked for 15 minutes."
+        contextTransform: output.context
+        threshold: 1
+      - type: icontains-all
+        transform: output.context
+        value: ["5", "15 minutes"]
+  - description: Shipping threshold and fee are retrieved
+    vars:
+      query: "What is the free shipping minimum order amount and the fee below it?"
+    assert:
+      - type: context-recall
+        value: "Orders of 50 USD or more receive free standard shipping; orders below 50 USD have a 5 USD shipping fee."
+        contextTransform: output.context
+        threshold: 1
+      - type: contains-all
+        transform: output.context
+        value: ["50", "5 USD"]

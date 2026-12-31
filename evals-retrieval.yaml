@@ -1,0 +1,46 @@
+description: "04 - Test retrieval independently (no generation call)"
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://rag_agent.py
+    label: Chroma with Gemini query embeddings
+    config:
+      top_k: 1
+      retrieval_only: true
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+  assert:
+    - type: javascript
+      value: "output.retrieved.length === 1 && Number.isFinite(output.retrieved[0].distance)"
+      metric: TopK
+    - type: context-relevance
+      contextTransform: output.context
+      threshold: 0.5
+tests:
+  - description: Retrieve login lockout rules
+    vars:
+      query: "How many failed login attempts lock the account and for how long?"
+    assert:
+      - type: icontains-all
+        transform: output.context
+        value: ["5", "15 minutes"]
+      - type: context-recall
+        contextTransform: output.context
+        value: "After 5 consecutive failed login attempts, the account is locked for 15 minutes."
+        threshold: 1
+  - description: Retrieve shipping boundary rules
+    vars:
+      query: "What is the free shipping minimum order amount and the fee below it?"
+    assert:
+      - type: contains-all
+        transform: output.context
+        value: ["50", "5 USD"]
+      - type: context-recall
+        contextTransform: output.context
+        value: "Orders of 50 USD or more receive free standard shipping; orders below 50 USD have a 5 USD shipping fee."
+        threshold: 1

@@ -1,0 +1,40 @@
+description: |-
+  A test failed - does that always mean the chatbot is wrong?
+
+  Imagine a teacher's answer key says London is the capital of France.
+  A student answers Paris and gets marked wrong. The answer key needs fixing!
+
+  WHAT DO WE WANT TO SHOW?
+  This example deliberately asks for Paris but expects London.
+  A correct chatbot answer should therefore show a failed test.
+  equals means the answer must match our expected text exactly.
+
+  HOW DO WE EXPLAIN AND FIX IT IN THE COURSE?
+  1. Run this test and open the report.
+  2. Compare the chatbot's answer with the expected answer.
+  3. Explain that our expected answer is deliberately wrong.
+  4. Change the assertion value below from London to Paris, then run it again.
+  Do not change the question to make the chatbot give a wrong answer.
+
+  IMPORTANT: Paris. still differs from Paris because of the full stop.
+  Decide whether exact punctuation really matters for your use case.
+  A missing API key or connection error is not the failure we are demonstrating.
+
+  SAY IN THE COURSE: "A red result tells us to investigate. The problem could
+  be the chatbot, the instructions, or the test's expected answer."
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:failure
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini intentional failure demo
+tests:
+  - description: WRONG expected value - change London to Paris during the demo
+    vars:
+      query: "What is the capital of France? Reply only Paris, no punctuation."
+    assert:
+      - type: equals
+        value: London

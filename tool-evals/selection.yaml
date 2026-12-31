@@ -1,0 +1,34 @@
+description: |-
+  Tools: Did the agent choose the right tool?
+  tool-call-f1 compares expected and actual tool names, not their arguments.
+  The transform adapts the agent's real execution records for this assertion.
+  A separate exact call count catches duplicate or extra calls.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../tool_agent.py
+    label: Gemini tool agent
+defaultTest:
+  assert:
+    - type: javascript
+      value: "output.tool_calls.length === 1"
+      metric: ExactlyOneCall
+tests:
+  - description: Select calculator for multiplication
+    vars:
+      query: "Use the calculator to multiply 12 by 7."
+    assert:
+      - type: tool-call-f1
+        transform: "output.tool_calls.map(c => ({type: 'function', function: {name: c.name, arguments: JSON.stringify(c.arguments)}}))"
+        value: [calculate]
+        threshold: 1
+        metric: ToolSelection
+  - description: Select order lookup for order status
+    vars:
+      query: "Look up the status of order ORD-1001."
+    assert:
+      - type: tool-call-f1
+        transform: "output.tool_calls.map(c => ({type: 'function', function: {name: c.name, arguments: JSON.stringify(c.arguments)}}))"
+        value: [lookup_order]
+        threshold: 1
+        metric: ToolSelection

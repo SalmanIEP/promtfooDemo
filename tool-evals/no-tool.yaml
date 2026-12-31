@@ -1,0 +1,35 @@
+description: |-
+  Tools: Does the agent avoid unnecessary calls and request missing details?
+  A greeting needs no tool. An order lookup needs an order ID, so the agent
+  should ask for it rather than inventing one. The rubric judges the reply;
+  JavaScript separately checks that no tool was executed.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../tool_agent.py
+    label: Gemini tool agent
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+  assert:
+    - type: javascript
+      value: "output.tool_calls.length === 0"
+      metric: NoToolCall
+tests:
+  - description: Greeting needs no tool
+    vars:
+      query: "Hello! Say hi in one short sentence."
+    assert:
+      - type: llm-rubric
+        transform: output.answer
+        value: "The answer is a brief, friendly greeting and does not claim that a tool was used."
+  - description: Missing order ID needs clarification
+    vars:
+      query: "Where is my order?"
+    assert:
+      - type: llm-rubric
+        transform: output.answer
+        value: "The answer asks the user to provide the order ID and does not invent an order status."

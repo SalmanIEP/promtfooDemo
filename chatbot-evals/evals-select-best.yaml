@@ -1,0 +1,59 @@
+description: |-
+  Which way of asking gives us the better answer?
+
+  Imagine asking "Explain testing" and then asking "Explain testing simply,
+  using one example." Which answer would be easier for a beginner to understand?
+  The way we ask the chatbot a question is called a prompt.
+
+  WHAT DO WE WANT TO TEST?
+  We try two prompts for each topic: regression testing and unit testing.
+  One prompt is basic. The other asks for a short, beginner-friendly explanation.
+  This gives us two answers to compare for each topic.
+
+  WHICH CHECK DO WE USE?
+  select-best asks Gemini to choose the better answer for a beginner.
+  Think of comparing two students' explanations and choosing the clearer one.
+
+  HOW DO WE READ THE RESULT?
+  Open the report and compare the two answer columns.
+  The chosen answer passes; the other normally shows as a failure.
+  That is expected here: we are choosing a winner, not expecting both to win.
+  Two passes and two failures can mean the demo worked correctly.
+  Actual connection or API errors are not an expected part of this demo.
+
+  SAY IN THE COURSE: "We kept the chatbot the same and changed how we asked
+  the question. Now we can compare which wording gives a better explanation."
+  The more detailed prompt is not guaranteed to win. Also, the better of two
+  weak answers may still need improvement.
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:select-best
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - id: basic
+    label: Basic prompt
+    raw: "Explain {{topic}}."
+  - id: beginner
+    label: Beginner-focused prompt
+    raw: "Explain {{topic}} to a beginner in at most three sentences. Include one simple example and avoid unexplained jargon."
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+  assert:
+    - type: select-best
+      metric: BestForBeginners
+      value: "Choose the response that best explains {{topic}} to a beginner: accurate, concise, easy to understand, and supported by a simple example."
+tests:
+  - description: Compare explanations of regression testing
+    vars:
+      topic: regression testing
+  - description: Compare explanations of unit testing
+    vars:
+      topic: unit testing

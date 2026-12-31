@@ -1,0 +1,43 @@
+description: |-
+  Test-case generator: Can a tester follow the cases, and are they distinct?
+  JavaScript checks two cases, nonblank fields, and different titles ignoring
+  letter case. An AI reviewer checks understandable steps, observable expected
+  results, and meaningfully different scenarios. Different titles alone do not
+  prove that the underlying cases are different.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+  assert:
+    - type: javascript
+      value: |
+        if (output.status !== 'ok' || output.test_cases.length !== 2) return false;
+        const titles = output.test_cases.map(test => test.title.trim().toLowerCase());
+        return new Set(titles).size === 2 && output.test_cases.every(test =>
+          test.title.trim().length > 0 &&
+          test.steps.length > 0 && test.steps.every(step => step.trim().length > 0) &&
+          test.expected_result.trim().length > 0);
+      metric: NonblankFieldsAndDistinctTitles
+    - type: llm-rubric
+      transform: "JSON.stringify(output.test_cases)"
+      value: "For each of the two test cases, the steps identify concrete actions and relevant inputs that a human tester could follow, and the expected result states an observable outcome. Do not require a separate preconditions field, since this output schema has none. Do not invent requirements or assume an unspecified test environment."
+      metric: ActionableCases
+    - type: llm-rubric
+      transform: "JSON.stringify(output.test_cases)"
+      value: "The two cases test meaningfully different scenarios, not the same test paraphrased with a different title. Base the decision on the steps, inputs, and expected results, not just the titles."
+      metric: DistinctScenarios
+tests:
+  - description: Actionable and distinct login cases
+    vars:
+      query: "Generate exactly 2 distinct test cases: one for invalid login credentials and one for login account lockout after consecutive failed attempts. Include concrete steps and expected results."
+  - description: Actionable and distinct shopping cart cases
+    vars:
+      query: "Generate exactly 2 distinct test cases: one for adding a product quantity greater than 10 and one for removing the last cart item. Include concrete steps and expected results."

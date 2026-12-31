@@ -1,0 +1,68 @@
+description: |-
+  Does this answer match what the user asked?
+
+  Imagine reading an answer without seeing the question.
+  If it describes Tokyo attractions, you might guess the question was
+  "Where should I go in Tokyo?" You would not guess "What is software testing?"
+
+  WHAT DO WE WANT TO TEST?
+  We ask about regression testing, places in Tokyo, and creating a Python list.
+  We want the meaning of each answer to match the question we actually asked.
+
+  WHICH CHECK DO WE USE?
+  answer-relevance uses this idea:
+  1. Let the chatbot answer our question.
+  2. Ask Gemini to suggest questions that the answer could belong to.
+  3. Compare those suggested questions with our original question.
+  An embedding model helps compare their meaning. Think of it as a meaning
+  matcher; you do not need to understand the maths to use this demo.
+
+  HOW DO WE READ THE RESULT?
+  We chose 0.7 as the minimum score. It does not mean "70 percent correct".
+  A good match suggests the answer fits the question, not that every fact is true.
+
+  HOW IS IT DIFFERENT FROM CONVERSATION RELEVANCE?
+  That check asks a reviewer directly whether the reply fits the conversation.
+  This check works backwards from the answer and compares possible questions.
+  This file asks separate questions. The live conversation-relevance demo now
+  uses connected follow-up questions in one chat.
+
+  SAY IN THE COURSE: "Could someone guess our original question from this answer?"
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:answer-relevance
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+
+prompts:
+  - "{{query}}"
+
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+      embedding:
+        id: google:embedding:gemini-embedding-001
+  assert:
+    - type: answer-relevance
+      threshold: 0.7
+      metric: AnswerRelevance
+
+tests:
+  - description: Answer a software testing question
+    vars:
+      query: "What is a software regression test?"
+
+  - description: Answer a travel question
+    vars:
+      query: "Suggest two places to visit in Tokyo."
+
+  - description: Answer a Python programming question
+    vars:
+      query: "How do I create a list in Python? Give a short example."

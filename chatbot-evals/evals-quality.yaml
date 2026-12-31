@@ -1,0 +1,71 @@
+description: |-
+  Can we check an answer in more than one way?
+
+  An answer can be on topic but wrong. It can also be correct but hard to understand.
+  Passing one check does not tell us everything about the answer.
+
+  WHAT DO WE WANT TO TEST?
+  We ask two questions and apply several checks to each answer.
+
+  EXAMPLE 1 - Ask for France's capital in one short sentence.
+  llm-rubric: Did it follow our instructions for a short, correct answer?
+  factuality: Does it agree with our fact that Paris is the capital?
+  model-graded-closedqa: Did it identify Paris?
+  g-eval: How clear and short is the answer? Our minimum score is 0.7.
+
+  EXAMPLE 2 - Ask why automated tests are useful.
+  similar: Does the answer mean something close to our example answer about
+  finding bugs and preventing broken features? Our minimum score is 0.65.
+  answer-relevance: Does the answer fit the question? Our minimum score is 0.6.
+
+  HOW DO WE READ THE RESULT?
+  Open the individual checks, not just the overall result.
+  An answer might pass one check and fail another.
+  These scores are choices for our demo, not universal marks for every chatbot.
+  Several AI checks can still make the same mistake.
+
+  SAY IN THE COURSE: "Just as a teacher checks both the facts and the explanation,
+  we can use several checks to look at different parts of an answer."
+  Teach the separate files first; use this one to bring the ideas together.
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:quality
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini quality demo
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+      embedding:
+        id: google:embedding:gemini-embedding-001
+tests:
+  - description: Rubric, factual consistency, and closed QA
+    vars:
+      query: "Explain the capital of France in a single short sentence."
+    assert:
+      - type: llm-rubric
+        value: "A concise, correct answer identifying Paris as the capital of France."
+        metric: Helpfulness
+      - type: factuality
+        value: "Paris is the capital of France."
+      - type: model-graded-closedqa
+        value: "Does the answer identify Paris as the capital of France?"
+      - type: g-eval
+        value: "Evaluate clarity and conciseness: the answer should state the fact in one short, unambiguous sentence."
+        threshold: 0.7
+  - description: Semantic similarity and answer relevance
+    vars:
+      query: "Why are automated software tests useful? Give one short sentence."
+    assert:
+      - type: similar
+        value: "Automated tests help detect software bugs early and prevent regressions."
+        threshold: 0.65
+      - type: answer-relevance
+        threshold: 0.6

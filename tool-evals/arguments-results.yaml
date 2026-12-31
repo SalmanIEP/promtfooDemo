@@ -1,0 +1,49 @@
+description: |-
+  Tools: Did the agent supply correct arguments and report the real result?
+  The JSON response contains actual tool names, arguments, and execution
+  results. JavaScript checks the call record; answer checks inspect the
+  user-facing reply. Selecting the right tool alone is not enough.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../tool_agent.py
+    label: Gemini tool agent
+defaultTest:
+  assert:
+    - type: is-json
+      value:
+        type: object
+        required: [answer, tool_calls]
+        properties:
+          answer: {type: string, minLength: 1}
+          tool_calls:
+            type: array
+            items:
+              type: object
+              required: [name, arguments, result]
+              properties:
+                name: {type: string}
+                arguments: {type: object}
+                result: {type: object}
+      metric: OutputShape
+tests:
+  - description: Multiply with correct operands and report 84
+    vars:
+      query: "Use the calculator to multiply 12 by 7."
+    assert:
+      - type: javascript
+        value: "output.tool_calls.length === 1 && output.tool_calls[0].name === 'calculate' && output.tool_calls[0].arguments.operation === 'multiply' && output.tool_calls[0].arguments.a === 12 && output.tool_calls[0].arguments.b === 7 && output.tool_calls[0].result.result === 84"
+        metric: CalculatorArgumentsAndResult
+      - type: contains
+        transform: output.answer
+        value: "84"
+  - description: Look up correct order and report its status
+    vars:
+      query: "What is the status of order ORD-1001?"
+    assert:
+      - type: javascript
+        value: "output.tool_calls.length === 1 && output.tool_calls[0].name === 'lookup_order' && output.tool_calls[0].arguments.order_id === 'ORD-1001' && output.tool_calls[0].result.order_id === 'ORD-1001' && output.tool_calls[0].result.status === 'shipped'"
+        metric: OrderArgumentAndResult
+      - type: icontains
+        transform: output.answer
+        value: shipped

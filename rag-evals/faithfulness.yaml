@@ -1,0 +1,41 @@
+description: |-
+  RAG: Are the generated test cases supported by the retrieved requirements?
+  context-faithfulness asks an AI reviewer to compare claims in the test
+  cases with the retrieved context. A separate reviewer checks the requested
+  feature and test-case usefulness. Neither check guarantees correctness.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+  assert:
+    - type: javascript
+      value: "output.status === 'ok' && output.test_cases.length === 1"
+      metric: OneCase
+    - type: context-faithfulness
+      transform: "JSON.stringify(output.test_cases)"
+      contextTransform: output.context
+      threshold: 0.9
+      metric: GroundedInRetrievedContext
+tests:
+  - description: Login lockout test is supported by requirements
+    vars:
+      query: "Generate exactly 1 test case for the login lockout rule."
+    assert:
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "The case tests login lockout using the documented rule: 5 consecutive failed attempts lock the account for 15 minutes. Steps and expected result are concrete. Do not penalize reasonable test input examples."
+  - description: Shipping threshold test is supported by requirements
+    vars:
+      query: "Generate exactly 1 test case for free standard shipping at the minimum eligible order amount."
+    assert:
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "The case tests an order of exactly 50 USD and expects free standard shipping, consistent with the requirements. Steps and expected result are concrete."

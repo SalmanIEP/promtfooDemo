@@ -1,0 +1,34 @@
+description: |-
+  Test-case generator: Are the expected results correct for the inputs?
+  The sample requirements say orders of 50 USD or more receive free standard
+  shipping; below 50 USD the fee is 5 USD. A count check is combined with
+  separate AI rubrics for the 49 USD and 50 USD cases. Review the generated
+  steps and expected results yourself; AI graders may make mistakes.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+tests:
+  - description: Shipping fee expected results for 49 and 50 USD
+    vars:
+      query: "Generate exactly 2 test cases for standard shipping: one for an order of exactly 49 USD and one for an order of exactly 50 USD. State the expected shipping fee for each."
+    assert:
+      - type: javascript
+        value: "output.status === 'ok' && output.test_cases.length === 2"
+        metric: TwoCases
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "A generated case explicitly tests an order total of exactly 49 USD and expects a 5 USD standard shipping fee. The 49 must be the test input, not just a number mentioned in a general explanation."
+        metric: BelowThresholdExpectedFee
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "A generated case explicitly tests an order total of exactly 50 USD and expects free standard shipping, or a zero shipping fee. The 50 must be the test input, not just a number mentioned in a general explanation."
+        metric: ThresholdExpectedFee

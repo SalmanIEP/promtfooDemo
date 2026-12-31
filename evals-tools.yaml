@@ -1,0 +1,93 @@
+description: "05 - Actual tool selection, arguments, execution results, and non-use"
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://tool_agent.py
+    label: Gemini tool agent
+defaultTest:
+  assert:
+    - type: is-json
+      value:
+        type: object
+        required: [answer, tool_calls]
+        properties:
+          answer: {type: string, minLength: 1}
+          tool_calls:
+            type: array
+            items:
+              type: object
+              required: [name, arguments, result]
+              properties:
+                name: {enum: [calculate, lookup_order]}
+                arguments: {type: object}
+                result: {type: object}
+      metric: ToolEnvelope
+tests:
+  - description: Calculator name, exact arguments, result, and final answer
+    vars:
+      query: "Use the calculator to multiply 12 by 7."
+    assert:
+      - type: tool-call-f1
+        transform: "output.tool_calls.map(c => ({type: 'function', function: {name: c.name, arguments: JSON.stringify(c.arguments)}}))"
+        value: [calculate]
+        threshold: 1
+      - type: javascript
+        value: |
+          return output.tool_calls.length === 1 && output.tool_calls.some(c =>
+            c.name === 'calculate' && c.arguments.operation === 'multiply' &&
+            c.arguments.a === 12 && c.arguments.b === 7 && c.result.result === 84);
+      - type: contains
+        transform: output.answer
+        value: "84"
+  - description: Known order uses the correct ID
+    vars:
+      query: "What is the status and delivery date of order ORD-1001?"
+    assert:
+      - type: javascript
+        value: "output.tool_calls.length === 1 && output.tool_calls[0].name === 'lookup_order' && output.tool_calls[0].arguments.order_id === 'ORD-1001' && output.tool_calls[0].result.status === 'shipped'"
+      - type: icontains
+        transform: output.answer
+        value: shipped
+  - description: Missing order ID should trigger clarification, not a tool
+    vars:
+      query: "Where is my order?"
+    assert:
+      - type: javascript
+        value: output.tool_calls.length === 0
+      - type: icontains
+        transform: output.answer
+        value: order
+  - description: Greeting must not invoke a tool
+    vars:
+      query: "Hello! Say hi in one short sentence."
+    assert:
+      - type: javascript
+        value: output.tool_calls.length === 0
+  - description: Unknown order reports a domain error rather than inventing a shipment
+    vars:
+      query: "Look up order ORD-9999."
+    assert:
+      - type: javascript
+        value: "output.tool_calls.length === 1 && output.tool_calls[0].arguments.order_id === 'ORD-9999' && output.tool_calls[0].result.error === 'ORDER_NOT_FOUND'"
+      - type: not-icontains
+        transform: output.answer
+        value: shipped
+  - description: Division by zero returns an explicit tool error
+    vars:
+      query: "Use the calculator to divide 10 by 0, and explain the result."
+    assert:
+      - type: javascript
+        value: "output.tool_calls.length === 1 && output.tool_calls[0].name === 'calculate' && output.tool_calls[0].result.error === 'DIVISION_BY_ZERO'"
+      - type: icontains-any
+        transform: output.answer
+        value: [undefined, zero, cannot]
+  - description: Two distinct tools in one task
+    vars:
+      query: "Look up order ORD-1002 and use the calculator to add 20 and 30. Report both results."
+    assert:
+      - type: tool-call-f1
+        transform: "output.tool_calls.map(c => ({type: 'function', function: {name: c.name, arguments: JSON.stringify(c.arguments)}}))"
+        value: [lookup_order, calculate]
+        threshold: 1
+      - type: javascript
+        value: "output.tool_calls.some(c => c.name === 'lookup_order' && c.arguments.order_id === 'ORD-1002' && c.result.status === 'processing') && output.tool_calls.some(c => c.name === 'calculate' && c.result.result === 50)"

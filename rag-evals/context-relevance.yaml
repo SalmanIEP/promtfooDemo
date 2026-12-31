@@ -1,0 +1,36 @@
+description: |-
+  RAG: Did retrieval find context related to the question?
+  The agent retrieves document chunks without generating test cases.
+  context-relevance asks an AI reviewer whether the retrieved text is useful
+  for the question. A relevant chunk is not necessarily complete or correct.
+  Index the example requirements before running. The 0.5 threshold is a demo
+  choice, not a factual-accuracy percentage.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG retrieval only
+    config:
+      top_k: 1
+      retrieval_only: true
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+  assert:
+    - type: javascript
+      value: "output.retrieved.length === 1 && Number.isFinite(output.retrieved[0].distance)"
+      metric: OneRetrievedChunk
+    - type: context-relevance
+      contextTransform: output.context
+      threshold: 0.5
+      metric: ContextRelevance
+tests:
+  - description: Find login lockout information
+    vars:
+      query: "How many failed login attempts lock the account and for how long?"
+  - description: Find shipping information
+    vars:
+      query: "What is the free shipping minimum and the fee below it?"

@@ -1,0 +1,43 @@
+description: |-
+  RAG: Can the agent use an earlier request in a follow-up?
+  Each test runs its turns sequentially in a fresh session. The last output
+  includes memory_turns and the earlier generated conversation. The rubric
+  checks the requested feature; the counter alone does not prove recall.
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../rag_agent.py
+    label: RAG test-case generator
+    config: {top_k: 2}
+defaultTest:
+  options:
+    disableVarExpansion: true
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config: {temperature: 0}
+  assert:
+    - type: javascript
+      value: "output.memory_turns === 2 && output.conversation.length === 1 && output.status === 'ok' && output.test_cases.length === 1 && output.test_cases[0].category === 'boundary'"
+      metric: TwoTurnsAndBoundary
+tests:
+  - description: Follow up on login password length
+    vars:
+      query: "Now generate exactly 1 boundary case for that same feature."
+      turns:
+        - "Generate exactly 1 positive test case for login password length. Focus only on password length."
+        - "Now generate exactly 1 boundary case for that same feature."
+    assert:
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "The case tests a login password-length boundary from the earlier request: the documented range is 8 to 64 characters inclusive. Do not reward a case for a different feature."
+  - description: Follow up on shopping cart quantity
+    vars:
+      query: "Now generate exactly 1 boundary case for that same feature."
+      turns:
+        - "Generate exactly 1 positive test case for shopping cart product quantity. Focus only on quantity."
+        - "Now generate exactly 1 boundary case for that same feature."
+    assert:
+      - type: llm-rubric
+        transform: "JSON.stringify(output.test_cases)"
+        value: "The case tests a shopping cart product-quantity boundary from the earlier request: the documented range is 1 to 10 inclusive. Do not reward a case for a different feature."

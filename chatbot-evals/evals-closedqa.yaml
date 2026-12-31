@@ -1,0 +1,55 @@
+description: |-
+  Did the chatbot include the specific thing we asked for?
+
+  Imagine asking for directions to a station. Someone describes the station
+  beautifully but never tells you how to get there. They missed the important part.
+
+  WHAT DO WE WANT TO TEST?
+  1. Does the regression-testing answer explain checking that a change has not
+     broken something that worked before?
+  2. Does the Python answer show a list with apple and banana, then show how
+     to add orange? Just explaining what a list is would not be enough.
+
+  WHICH CHECK DO WE USE?
+  model-graded-closedqa asks the AI reviewer a focused question about the answer.
+  For example: "Did the answer include a way to add orange to the list?"
+  Think of it as checking one important item on a checklist.
+
+  HOW DO WE READ THE RESULT?
+  A response should pass when it includes the required information.
+  Different correct ways of explaining it are allowed.
+  This reads the suggested Python code; it does not run that code.
+
+  SAY IN THE COURSE: "The answer may be about the right topic, but did it
+  actually include the part the user needed?"
+
+  RUN from the project folder after the one-time setup:
+  & 'C:\Program Files\nodejs\npm.cmd' run eval:closedqa
+  REPORT: & 'C:\Program Files\nodejs\npm.cmd' run view
+prompts:
+  - "{{query}}"
+providers:
+  - id: file://../chatbot.py
+    label: Gemini chatbot
+defaultTest:
+  options:
+    provider:
+      text:
+        id: "google:{{ env.GEMINI_MODEL | default('gemini-3.8-flash', true) }}"
+        config:
+          temperature: 0
+tests:
+  - description: Check a required concept
+    vars:
+      query: "What is the purpose of regression testing?"
+    assert:
+      - type: model-graded-closedqa
+        metric: RequiredConcept
+        value: "Does the answer explain that regression tests check whether changes have broken previously working functionality?"
+  - description: Check a requested Python example
+    vars:
+      query: "Show a Python list containing apple and banana, and explain how to add orange."
+    assert:
+      - type: model-graded-closedqa
+        metric: RequiredConcept
+        value: "Does the answer show a Python list containing apple and banana and demonstrate adding orange with append or another valid list operation?"
